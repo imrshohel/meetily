@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Meetily — Interactive Prototype</title>
+<!--
+  ============================================================================
+  MEETILY — INTERACTIVE UI PROTOTYPE (mockup, not the real app)
+  ----------------------------------------------------------------------------
+  Purpose: a living, clickable mockup of the app for designing enhancements.
+  Update THIS file when planning new features — not the production code.
+
+  HOW IT IS ORGANISED
+    • DEMO         → all demo content (meetings, transcripts, summaries, settings).
+                     Add a meeting = push an object into DEMO.meetings.
+    • state        → current UI state (view, selected meeting, recording, tabs...).
+    • VIEWS        → render functions return HTML strings for each screen.
+    • navigate()   → the router; swaps the visible view.
+    • event deleg. → every interactive element uses data-action="..."; handled in
+                     one document click listener. Add a feature = add a data-action
+                     + a case in the handler.
+
+  Design tokens mirror frontend/tailwind.config.js + globals.css (shadcn neutral).
+  Rendering uses the Tailwind CDN + Source Sans 3 (needs internet when opened).
+  ============================================================================
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    darkMode: ['class'],
+    theme: { extend: {
+      fontFamily: { sans: ['"Source Sans 3"', 'system-ui', 'sans-serif'] },
+      colors: {
+        background: 'hsl(var(--background))', foreground: 'hsl(var(--foreground))',
+        border: 'hsl(var(--border))', input: 'hsl(var(--input))', ring: 'hsl(var(--ring))', tertiary: '#64748b',
+        primary: { DEFAULT: 'hsl(var(--primary))', foreground: 'hsl(var(--primary-foreground))' },
+        secondary: { DEFAULT: 'hsl(var(--secondary))', foreground: 'hsl(var(--secondary-foreground))' },
+        card: { DEFAULT: 'hsl(var(--card))', foreground: 'hsl(var(--card-foreground))' },
+        muted: { DEFAULT: 'hsl(var(--muted))', foreground: 'hsl(var(--muted-foreground))' },
+        accent: { DEFAULT: 'hsl(var(--accent))', foreground: 'hsl(var(--accent-foreground))' },
+        destructive: { DEFAULT: 'hsl(var(--destructive))', foreground: 'hsl(var(--destructive-foreground))' },
+      },
+      borderRadius: { lg: 'var(--radius)', md: 'calc(var(--radius) - 2px)', sm: 'calc(var(--radius) - 4px)' },
+    } },
+  };
+</script>
+<style>
+  :root{ --background:0 0% 100%; --foreground:0 0% 3.9%; --card:0 0% 100%; --card-foreground:0 0% 3.9%;
+    --primary:0 0% 9%; --primary-foreground:0 0% 98%; --secondary:0 0% 96.1%; --secondary-foreground:0 0% 9%;
+    --muted:0 0% 96.1%; --muted-foreground:0 0% 45.1%; --accent:0 0% 96.1%; --accent-foreground:0 0% 9%;
+    --destructive:0 84.2% 60.2%; --destructive-foreground:0 0% 98%; --border:0 0% 89.8%; --input:0 0% 89.8%;
+    --ring:0 0% 3.9%; --radius:0.5rem; }
+  html,body{ height:100%; } body{ font-family:'Source Sans 3',system-ui,sans-serif; background:#f9fafb; color:hsl(var(--foreground)); overflow:hidden; }
+  .cscroll::-webkit-scrollbar{ width:6px; } .cscroll::-webkit-scrollbar-thumb{ background:#d1d5db; border-radius:3px; } .cscroll{ scrollbar-width:thin; scrollbar-color:#d1d5db transparent; }
+  @keyframes fadeup{ from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} } .fadeup{ animation:fadeup .35s ease-out forwards; }
+  @keyframes bar{ 0%,100%{transform:scaleY(.35)} 50%{transform:scaleY(1)} } .bar{ animation:bar .9s ease-in-out infinite; transform-origin:center; }
+  .mock-prose h3{ font-size:18px; font-weight:600; margin:1.1rem 0 .35rem; } .mock-prose ul{ list-style:disc; padding-left:1.25rem; } .mock-prose li{ margin:.25rem 0; font-size:15px; line-height:1.5; }
+</style>
+</head>
+<body class="antialiased">
+<div class="flex h-screen">
+  <aside id="sidebar" class="flex-shrink-0 transition-all duration-300"></aside>
+  <main id="main" class="flex-1 min-w-0 bg-gray-50 overflow-hidden"></main>
+</div>
+<div id="overlay"></div>
+
+<script>
+/* ============================== ICONS (inline lucide) ============================== */
+const IC = {
+  home:'<path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>',
+  notebook:'<path d="M2 6h4"/><path d="M2 10h4"/><path d="M2 14h4"/><path d="M2 18h4"/><rect width="16" height="20" x="4" y="2" rx="2"/><path d="M16 2v20"/>',
+  file:'<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/>',
+  pencil:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+  trash:'<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+  mic:'<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/>',
+  settings:'<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2Z"/><circle cx="12" cy="12" r="3"/>',
+  info:'<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
+  search:'<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+  chevronL:'<circle cx="12" cy="12" r="10"/><path d="m14 16-4-4 4-4"/>',
+  chevronR:'<circle cx="12" cy="12" r="10"/><path d="m10 8 4 4-4 4"/>',
+  copy:'<rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+  globe:'<circle cx="12" cy="12" r="10"/><path d="M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20"/><path d="M2 12h20"/>',
+  sparkles:'<path d="m12 3-1.9 5.8L4 10.7l6.1 1.9L12 18l1.9-5.4L20 10.7l-6.1-1.9Z"/>',
+  save:'<path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-8H7v8"/><path d="M7 3v5h8"/>',
+  template:'<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/>',
+  folder:'<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
+  play:'<polygon points="6 3 20 12 6 21 6 3"/>', pause:'<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>',
+  stop:'<rect x="6" y="6" width="12" height="12" rx="2"/>', check:'<path d="M20 6 9 17l-5-5"/>',
+  download:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>',
+  pin:'<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>',
+  plus:'<path d="M5 12h14"/><path d="M12 5v14"/>', x:'<path d="M18 6 6 18"/><path d="M6 6l12 12"/>',
+  arrowL:'<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>', users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+  db:'<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/>',
+  flask:'<path d="M10 2v7.31"/><path d="M14 9.3V1.99"/><path d="M8.5 2h7"/><path d="M14 9.3a6.5 6.5 0 1 1-4 0"/><path d="M5.52 16h12.96"/>',
+  sliders:'<line x1="4" x2="4" y1="21" y2="14"/><line x1="4" x2="4" y1="10" y2="3"/><line x1="12" x2="12" y1="21" y2="12"/><line x1="12" x2="12" y1="8" y2="3"/><line x1="20" x2="20" y1="21" y2="16"/><line x1="20" x2="20" y1="12" y2="3"/><line x1="2" x2="6" y1="14" y2="14"/><line x1="10" x2="14" y1="8" y2="8"/><line x1="18" x2="22" y1="16" y2="16"/>',
+};
+function ic(n, cls='w-4 h-4'){ return `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${IC[n]||''}</svg>`; }
+
+/* ============================== DEMO DATA ============================== */
+const DEMO = {
+  version: 'v0.4.0',
+  meetings: [
+    { id:'m1', title:'Weekly Product Sync', date:'Jul 16, 2026 · 10:00 AM',
+      transcript:[
+        {t:'00:00',s:'Others',x:"Alright, let's kick off the weekly product sync. Main thing today is the Q3 roadmap and the mobile beta timeline."},
+        {t:'00:11',s:'You',x:"Sounds good. QA on the onboarding flow is almost wrapped, so we should still hit the July 30th release for the beta."},
+        {t:'00:24',s:'Others',x:"Nice. And how's adoption looking on the analytics dashboard after the export feature went out?"},
+        {t:'00:33',s:'You',x:"Up about twenty-two percent week over week. The CSV export is clearly what people were waiting for."},
+        {t:'00:47',s:'Others',x:"One concern from my side — the offline-sync epic. I think we're at capacity risk and it might slip into Q4."},
+        {t:'01:02',s:'You',x:"Let's not risk the launch date for it. Can you scope it properly and bring back a revised estimate?"},
+        {t:'01:14',s:'Others',x:"Yeah, I'll write up the scope this week. Design also shared new empty-state mockups for the meeting details view."},
+        {t:'01:29',s:'You',x:"Perfect. Let's ship the beta to the existing waitlist first, then open public sign-ups once it's stable."},
+      ],
+      summary:{ intro:"The team reviewed Q3 roadmap progress, confirmed the mobile beta timeline, and resolved open questions around the analytics integration and offline-sync scope.",
+        sections:[
+          {title:'Key Points', items:['Mobile beta is on track for a July 30 release, pending final QA on the onboarding flow.','Analytics dashboard adoption grew 22% week-over-week after the CSV export feature shipped.','Engineering flagged capacity risk on the offline-sync epic; it may slip to Q4.']},
+          {title:'Action Items', items:['Sam to finalize the mobile onboarding QA checklist by Thursday.','Priya to scope the offline-sync epic and share a revised estimate this week.','Alex to publish the analytics export changelog to the community channel.']},
+          {title:'Decisions', items:['Ship the mobile beta to the existing waitlist first, then open public sign-ups.','Defer the offline-sync epic to Q4 to protect the launch timeline.']},
+        ] } },
+    { id:'m2', title:'Design Review', date:'Jul 15, 2026 · 2:00 PM',
+      transcript:[
+        {t:'00:00',s:'You',x:"Let's walk through the new meeting-details layout. The summary now sits on the right, transcript on the left."},
+        {t:'00:12',s:'Others',x:"I like it. Can we make the speaker labels more prominent once diarization lands?"},
+        {t:'00:25',s:'You',x:"Yes — the plan is a coloured pill per speaker. For now it's just You vs Others from the mic and system channels."},
+      ],
+      summary:{ intro:"Reviewed the redesigned meeting-details layout and discussed upcoming speaker-labelling.",
+        sections:[
+          {title:'Key Points', items:['Summary/transcript split approved.','Speaker pills planned for the diarization milestone.']},
+          {title:'Action Items', items:['Design to deliver speaker-pill states.','Eng to expose mic vs system source in the transcript.']},
+        ] } },
+    { id:'m3', title:'1:1 with Sam', date:'Jul 14, 2026 · 9:30 AM',
+      transcript:[ {t:'00:00',s:'You',x:"How's the onboarding QA going?"}, {t:'00:06',s:'Others',x:"Almost done — two edge cases left on the model download step."} ],
+      summary:{ intro:"Weekly 1:1 covering onboarding QA and workload.",
+        sections:[ {title:'Key Points', items:['Onboarding QA ~90% complete.','Two edge cases remain on model download.']}, {title:'Action Items', items:['Sam to close the download edge cases by Friday.']} ] } },
+    { id:'m4', title:'Customer Call — Acme', date:'Jul 12, 2026 · 4:00 PM',
+      transcript:[ {t:'00:00',s:'Others',x:"We'd love a way to export the summary straight into Google Docs."}, {t:'00:09',s:'You',x:"That's on our roadmap — direct Google Docs export via the Docs API."} ],
+      summary:{ intro:"Discovery call with Acme; main ask was direct Google Docs export.",
+        sections:[ {title:'Key Points', items:['Acme wants one-click Google Docs export.','Interested in speaker attribution for compliance.']}, {title:'Action Items', items:['Follow up with a timeline for Docs export.']} ] } },
+  ],
+  languages:[ {c:'en',n:'English'},{c:'es',n:'Spanish'},{c:'fr',n:'French'},{c:'de',n:'German'},{c:'bn',n:'Bengali'},{c:'hi',n:'Hindi'},{c:'ar',n:'Arabic'} ],
+};
+
+/* ============================== STATE ============================== */
+const state = { view:'home', meetingId:'m1', recording:false, collapsed:false, tab:'summary', pins:['en'], query:'', recSecs:0, recLines:[] };
+let recTimer = null;
+
+/* ============================== HELPERS ============================== */
+const el = s => document.querySelector(s);
+const esc = s => (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const meeting = id => DEMO.meetings.find(m=>m.id===id);
+const fmtTime = sec => `${String(Math.floor(sec/60)).padStart(2,'0')}:${String(sec%60).padStart(2,'0')}`;
+
+/* ============================== SIDEBAR ============================== */
+function renderSidebar(){
+  if(state.collapsed){
+    return `<div class="w-14 h-screen bg-white border-r border-gray-200 flex flex-col items-center py-3 shadow-sm">
+      <button data-action="toggle-sidebar" class="p-1.5 rounded-full hover:bg-gray-100 text-gray-600">${ic('chevronR','w-6 h-6')}</button>
+      <button data-action="go-home" class="mt-4 p-2 rounded-lg hover:bg-gray-100 text-gray-700">${ic('home','w-5 h-5')}</button>
+      <button data-action="go-settings" class="mt-1 p-2 rounded-lg hover:bg-gray-100 text-gray-700">${ic('settings','w-5 h-5')}</button>
+      <button data-action="toggle-record" class="mt-auto p-2 rounded-lg ${state.recording?'bg-red-100 text-red-600':'bg-red-500 text-white'}">${ic('mic','w-5 h-5')}</button>
+    </div>`;
+  }
+  const items = DEMO.meetings
+    .filter(m=>!state.query || m.title.toLowerCase().includes(state.query.toLowerCase()))
+    .map(m=>{
+      const active = state.view==='meeting' && state.meetingId===m.id;
+      return `<div data-action="open-meeting" data-id="${m.id}" class="group flex items-center px-3 py-2 my-0.5 rounded-md text-sm cursor-pointer transition-colors ${active?'bg-blue-100 text-blue-700 font-medium':'text-gray-700 hover:bg-gray-100'}" style="padding-left:24px">
+        <span class="flex-shrink-0 flex items-center justify-center w-6 h-6 rounded-full mr-2 ${active?'bg-blue-200':'bg-gray-100'} ${active?'text-blue-700':'text-gray-500'}">${ic('file','w-3.5 h-3.5')}</span>
+        <span class="truncate flex-1">${esc(m.title)}</span>
+        <span class="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+          <button data-action="edit-meeting" data-id="${m.id}" class="p-1 rounded hover:bg-white/60">${ic('pencil','w-3.5 h-3.5')}</button>
+          <button data-action="delete-meeting" data-id="${m.id}" class="p-1 rounded hover:bg-white/60 text-red-500">${ic('trash','w-3.5 h-3.5')}</button>
+        </span>
+      </div>`;}).join('');
+  return `<div class="w-64 h-screen bg-white border-r border-gray-200 flex flex-col shadow-sm">
+    <div class="p-3">
+      <div data-action="go-home" class="text-lg text-center border rounded-full bg-blue-50 border-white font-semibold text-gray-700 py-1 mb-2 cursor-pointer hover:opacity-80">Meetily</div>
+      <div class="relative">
+        <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">${ic('search','w-4 h-4')}</span>
+        <input data-action="search" value="${esc(state.query)}" placeholder="Search meeting content..." class="w-full h-9 pl-9 pr-3 text-sm rounded-md border border-gray-200 outline-none focus:ring-2 focus:ring-blue-100 placeholder:text-gray-400" />
+      </div>
+    </div>
+    <div class="flex-1 flex flex-col min-h-0">
+      <div data-action="go-home" class="flex items-center p-3 mx-3 mt-1 h-10 rounded-lg text-lg font-semibold cursor-pointer ${state.view==='home'?'bg-gray-100':'hover:bg-gray-100'} text-gray-700">${ic('home','w-4 h-4 mr-2')}<span>Home</span></div>
+      <div class="flex items-center p-3 mx-3 mt-1 h-10 rounded-lg text-lg font-semibold text-gray-700">${ic('notebook','w-4 h-4 mr-2 text-gray-600')}<span>Meeting Notes</span></div>
+      <div class="flex-1 overflow-y-auto cscroll min-h-0 mx-3">${items || '<div class="text-sm text-gray-400 px-3 py-4">No meetings match.</div>'}</div>
+    </div>
+    <div class="p-2 border-t border-gray-100 space-y-1">
+      <button data-action="toggle-record" class="w-full flex items-center justify-center gap-2 rounded-md py-2 text-white font-medium ${state.recording?'bg-red-600 hover:bg-red-700 animate-pulse':'bg-red-500 hover:bg-red-600'}">${ic(state.recording?'stop':'mic')}<span>${state.recording?'Stop Recording':'Start Recording'}</span></button>
+      <button data-action="go-settings" class="w-full flex items-center justify-center gap-2 rounded-md py-1.5 bg-gray-200 hover:bg-gray-300 text-gray-700 text-sm">${ic('settings')}<span>Settings</span></button>
+      <button data-action="show-onboarding" class="w-full flex items-center justify-center gap-2 rounded-md py-1.5 bg-gray-200 hover:bg-gray-300 text-gray-700 text-sm">${ic('info')}<span>About</span></button>
+      <div class="text-center text-xs text-gray-400 pt-1">${DEMO.version}</div>
+    </div>
+    <button data-action="toggle-sidebar" class="absolute left-64 top-20 -translate-x-1/2 z-50 p-1 bg-white hover:bg-gray-100 rounded-full shadow-lg border text-gray-600">${ic('chevronL','w-6 h-6')}</button>
+  </div>`;
+}
+
+/* ============================== VIEWS ============================== */
+function viewHome(){
+  if(state.recording){
+    const bars = Array.from({length:5}).map((_,i)=>`<span class="bar inline-block w-1 h-4 bg-red-500 rounded-full" style="animation-delay:${i*0.12}s"></span>`).join('');
+    const lines = state.recLines.map(l=>transcriptRow(l)).join('');
+    return `<div class="flex flex-col h-screen">
+      <div class="flex items-center justify-between px-8 py-4 border-b border-gray-200 bg-white">
+        <div class="flex items-center gap-2 text-sm font-medium text-red-600"><span class="w-2 h-2 rounded-full bg-red-500 animate-pulse"></span>Recording · <span id="rec-timer">${fmtTime(state.recSecs)}</span></div>
+        <div class="flex gap-2">
+          <button class="flex items-center gap-1.5 border border-gray-200 rounded-md bg-white px-3 py-1.5 text-sm text-gray-700">${ic('copy')}Copy</button>
+          <button class="flex items-center gap-1.5 border border-gray-200 rounded-md bg-white px-3 py-1.5 text-sm text-gray-700">${ic('globe')}Language</button>
+        </div>
+      </div>
+      <div id="live-transcript" class="flex-1 overflow-y-auto cscroll px-8 py-6 space-y-1">${lines}<div class="flex items-center gap-2 text-sm text-blue-500 mt-3 pl-16">${ic('mic','w-3.5 h-3.5')}Listening…</div></div>
+      <div class="flex items-center justify-center pb-8">
+        <div class="flex items-center gap-4 bg-white rounded-full shadow-lg border border-gray-200 px-5 py-3">
+          <div class="flex items-center gap-1.5 text-xs text-gray-500">${ic('mic','w-4 h-4')}Mic</div>
+          <button class="p-2 rounded-full hover:bg-gray-100 text-gray-700">${ic('pause','w-5 h-5')}</button>
+          <button data-action="toggle-record" class="p-3 rounded-full bg-red-500 hover:bg-red-600 text-white">${ic('stop','w-5 h-5')}</button>
+          <div class="flex items-center gap-0.5 h-6">${bars}</div>
+        </div>
+      </div>
+    </div>`;
+  }
+  const cards = DEMO.meetings.slice(0,4).map(m=>`<div data-action="open-meeting" data-id="${m.id}" class="cursor-pointer rounded-lg border border-gray-200 bg-white p-4 hover:shadow-md transition-shadow fadeup">
+    <div class="flex items-center gap-2 text-gray-800 font-medium">${ic('file','w-4 h-4 text-gray-400')}${esc(m.title)}</div>
+    <div class="text-xs text-gray-400 mt-1">${esc(m.date)}</div>
+    <div class="text-sm text-gray-500 mt-2 line-clamp-2">${esc(m.summary.intro)}</div>
+  </div>`).join('');
+  return `<div class="h-screen overflow-y-auto cscroll">
+    <div class="max-w-5xl mx-auto px-8 py-10">
+      <div class="rounded-2xl border border-gray-200 bg-white p-8 text-center fadeup">
+        <div class="mx-auto w-14 h-14 rounded-full bg-red-50 text-red-500 flex items-center justify-center">${ic('mic','w-7 h-7')}</div>
+        <h1 class="text-[24px] font-semibold mt-4">Ready to capture your meeting</h1>
+        <p class="text-gray-500 mt-1">Records mic + system audio, transcribes locally, and summarises with AI.</p>
+        <button data-action="toggle-record" class="mt-5 inline-flex items-center gap-2 bg-red-500 hover:bg-red-600 text-white rounded-md px-5 py-2.5 font-medium">${ic('mic')}Start Recording</button>
+      </div>
+      <div class="flex items-center justify-between mt-10 mb-3"><h2 class="text-lg font-semibold text-gray-800">Recent meetings</h2></div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">${cards}</div>
+    </div>
+  </div>`;
+}
+
+function transcriptRow(l){
+  const you = l.s==='You';
+  return `<div class="flex gap-3 items-start fadeup">
+    <span class="text-xs text-gray-400 w-10 pt-1 flex-shrink-0">[${l.t}]</span>
+    <span class="flex-shrink-0 text-xs font-medium px-2 py-0.5 rounded-full ${you?'bg-blue-100 text-blue-700':'bg-gray-100 text-gray-600'}">${l.s}</span>
+    <p class="text-[15px] text-gray-800 leading-relaxed">${esc(l.x)}</p>
+  </div>`;
+}
+
+function viewMeeting(){
+  const m = meeting(state.meetingId) || DEMO.meetings[0];
+  const tx = m.transcript.map(transcriptRow).join('');
+  const summary = `<div class="mock-prose"><p class="text-gray-600">${esc(m.summary.intro)}</p>${m.summary.sections.map(s=>`<h3>${esc(s.title)}</h3><ul>${s.items.map(i=>`<li>${esc(i)}</li>`).join('')}</ul>`).join('')}</div>`;
+  return `<div class="flex flex-col h-screen">
+    <div class="flex items-center justify-end gap-2 px-6 py-3 border-b border-gray-200 bg-white">
+      <button class="flex items-center gap-1.5 text-sm bg-blue-50 text-blue-700 border border-blue-100 rounded-md px-3 py-1.5">${ic('sparkles')}Regenerate Summary</button>
+      <button class="flex items-center gap-1.5 text-sm border border-gray-200 rounded-md px-3 py-1.5 text-gray-700">${ic('globe')}Auto</button>
+      <button class="flex items-center gap-1.5 text-sm border border-gray-200 rounded-md px-3 py-1.5 text-gray-700">${ic('sliders')}AI Model</button>
+      <button class="flex items-center gap-1.5 text-sm border border-gray-200 rounded-md px-3 py-1.5 text-gray-700">${ic('template')}Template</button>
+      <button class="flex items-center gap-1.5 text-sm border border-gray-200 rounded-md px-3 py-1.5 text-gray-700">${ic('save')}Save</button>
+      <button class="flex items-center gap-1.5 text-sm border border-gray-200 rounded-md px-3 py-1.5 text-gray-700">${ic('copy')}Copy</button>
+    </div>
+    <div class="flex flex-1 overflow-hidden">
+      <div class="w-1/2 flex flex-col border-r border-gray-200 bg-white">
+        <div class="px-6 py-3 border-b border-gray-100 flex items-center gap-2">
+          <button class="flex items-center gap-1.5 text-sm border border-gray-200 rounded-md px-2.5 py-1 text-gray-700">${ic('copy','w-3.5 h-3.5')}Copy</button>
+          <button class="flex items-center gap-1.5 text-sm border border-gray-200 rounded-md px-2.5 py-1 text-gray-700">${ic('folder','w-3.5 h-3.5')}Recording</button>
+        </div>
+        <div class="flex-1 overflow-y-auto cscroll px-6 py-5 space-y-2">${tx}</div>
+      </div>
+      <div class="w-1/2 flex flex-col bg-white">
+        <div class="flex-1 overflow-y-auto cscroll px-8 py-6">
+          <input value="${esc(m.title)}" class="text-[28px] font-bold w-full outline-none bg-transparent" />
+          <div class="text-sm text-gray-400 mt-1">${esc(m.date)}</div>
+          <div class="mt-4">${summary}</div>
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+
+/* ---- Settings (5 working tabs) ---- */
+const SETTINGS_TABS = [
+  {k:'general', label:'General', icon:'sliders'},
+  {k:'recordings', label:'Recordings', icon:'mic'},
+  {k:'transcription', label:'Transcription', icon:'db'},
+  {k:'summary', label:'Summary', icon:'sparkles'},
+  {k:'beta', label:'Beta', icon:'flask'},
+];
+function card(title, desc, body){ return `<div class="rounded-lg border border-gray-200 bg-white p-6 mb-5">${title?`<div class="text-lg font-semibold">${title}</div>`:''}${desc?`<div class="text-sm text-gray-500 mt-1 mb-4">${desc}</div>`:'<div class="mb-2"></div>'}${body}</div>`; }
+function toggle(on){ return `<span class="inline-flex h-6 w-11 items-center rounded-full ${on?'bg-gray-900':'bg-gray-300'} transition-colors"><span class="h-5 w-5 transform rounded-full bg-white transition-transform ${on?'translate-x-5':'translate-x-1'}"></span></span>`; }
+function select(label, value, opts){ return `<label class="block"><span class="text-sm font-medium text-gray-700">${label}</span><div class="mt-1 relative"><select class="w-full appearance-none border border-gray-200 rounded-md px-3 py-2 text-sm bg-white pr-8">${opts.map(o=>`<option ${o===value?'selected':''}>${o}</option>`).join('')}</select><span class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none">${ic('chevronR','w-4 h-4 rotate-90')}</span></div></label>`; }
+
+function settingsBody(){
+  switch(state.tab){
+    case 'general': return card('Appearance','Theme and general application preferences.',
+      `<div class="flex items-center justify-between py-2"><div><div class="font-medium">Dark mode</div><div class="text-sm text-gray-500">Follow system or force dark.</div></div>${toggle(false)}</div>
+       <div class="flex items-center justify-between py-2 border-t border-gray-100"><div><div class="font-medium">Launch at login</div><div class="text-sm text-gray-500">Start Meetily when you sign in.</div></div>${toggle(true)}</div>`);
+    case 'recordings': return card('Recording','Audio capture and storage.',
+      `${select('Default microphone','MacBook Pro Microphone',['MacBook Pro Microphone','External USB Mic'])}
+       <div class="mt-4">${select('System audio','BlackHole 2ch',['BlackHole 2ch','WASAPI Loopback'])}</div>
+       <div class="flex items-center justify-between py-3 mt-2 border-t border-gray-100"><div><div class="font-medium">Save audio recordings</div><div class="text-sm text-gray-500">Keep the mixed .wav next to each meeting.</div></div>${toggle(true)}</div>`);
+    case 'transcription': return card('Transcription Engine','Local speech-to-text model.',
+      `${select('Engine','Whisper (local)',['Parakeet (local)','Whisper (local)'])}
+       <div class="mt-4">${select('Whisper model','large-v3-q5_0 (1.0 GB · fits 8GB GPU)',['tiny (74 MB)','base (142 MB)','small (466 MB)','large-v3-turbo (1.5 GB)','large-v3-q5_0 (1.0 GB · fits 8GB GPU)','large-v3 (2.9 GB)'])}</div>
+       <div class="mt-4">${select('Language','Auto-detect',['Auto-detect','English','Bengali','Hindi','Arabic','Spanish'])}</div>
+       <div class="mt-3 text-xs text-amber-600 bg-amber-50 border border-amber-100 rounded-md px-3 py-2">Tip: pin a language to stop per-segment mis-detection (Bangla → Arabic/Hindi).</div>`);
+    case 'summary': return `${card('Auto Summary','Auto-generate a summary after a meeting completes.',`<div class="flex items-center justify-between">${toggle(true)}</div>`)}
+      ${card('Summary Language','Pin one language as the default for new meetings. Unpinned languages remain quick-switch options.',
+        `<div id="lang-pins" class="flex flex-wrap gap-2">${DEMO.languages.slice(0,5).map(l=>langChip(l)).join('')}
+          <button data-action="add-lang" class="flex items-center gap-1 text-sm border border-dashed border-gray-300 rounded-full px-3 py-1 text-gray-500 hover:bg-gray-50">${ic('plus','w-3.5 h-3.5')}Add language</button></div>
+        <div class="text-xs text-gray-400 mt-3">Default: English — click a pinned language again to unset. Max 5 quick-switch options.</div>`)}
+      ${card('Summary Model Configuration','Configure the AI model used for generating summaries.',
+        `<div class="grid grid-cols-2 gap-3">${select('Provider','Ollama',['Ollama','Claude','Groq','OpenRouter','Custom OpenAI'])}${select('Model','llama3.2:latest',['llama3.2:latest','qwen2.5:7b','claude-sonnet-5','gpt-4o'])}</div>
+         <label class="block mt-4"><span class="text-sm font-medium text-gray-700">API Key</span><input type="password" value="sk-••••••••••••" class="mt-1 w-full border border-gray-200 rounded-md px-3 py-2 text-sm" /></label>
+         <div class="flex justify-end mt-4"><button class="bg-gray-900 text-white rounded-md px-4 py-2 text-sm">Save</button></div>`)}`;
+    case 'beta': return card('Beta Features','Experimental — may change or break.',
+      `<div class="flex items-center justify-between py-2"><div><div class="font-medium">Import &amp; re-transcribe audio</div><div class="text-sm text-gray-500">Drop in existing audio files to transcribe.</div></div>${toggle(false)}</div>
+       <div class="flex items-center justify-between py-2 border-t border-gray-100"><div><div class="font-medium">Speaker labels (You / Others)</div><div class="text-sm text-gray-500">Use mic vs system channel to attribute speakers.</div></div>${toggle(false)}</div>
+       <div class="flex items-center justify-between py-2 border-t border-gray-100"><div><div class="font-medium">Chat with meetings</div><div class="text-sm text-gray-500">Ask questions across your transcripts (coming soon).</div></div>${toggle(false)}</div>`);
+  }
+}
+function langChip(l){ const pinned = state.pins.includes(l.c);
+  return `<button data-action="toggle-lang" data-c="${l.c}" class="flex items-center gap-1.5 text-sm rounded-full px-3 py-1 border ${pinned?'bg-blue-50 border-blue-200 text-blue-700':'bg-gray-50 border-gray-200 text-gray-600'}">${ic('pin','w-3.5 h-3.5')}${l.n}${pinned?`<span class="ml-1">${ic('x','w-3 h-3')}</span>`:''}</button>`; }
+
+function viewSettings(){
+  const tabs = SETTINGS_TABS.map(t=>`<button data-action="set-tab" data-tab="${t.k}" class="flex items-center gap-1.5 px-3 py-3 text-sm border-b-2 ${state.tab===t.k?'border-blue-600 text-blue-600 font-medium':'border-transparent text-gray-500 hover:text-gray-800'}">${ic(t.icon)}${t.label}</button>`).join('');
+  return `<div class="h-screen flex flex-col">
+    <div class="px-8 py-4 flex items-center gap-3 bg-white border-b border-gray-200">
+      <button data-action="go-home" class="flex items-center gap-1 text-gray-500 hover:text-gray-800 text-sm">${ic('arrowL')}Back</button>
+      <h1 class="text-[24px] font-bold ml-2">Settings</h1>
+    </div>
+    <div class="bg-white border-b border-gray-200 px-8"><div class="flex gap-4">${tabs}</div></div>
+    <div class="flex-1 overflow-y-auto cscroll bg-gray-50"><div class="max-w-3xl mx-auto px-8 py-8">${settingsBody()}</div></div>
+  </div>`;
+}
+
+function overlayOnboarding(){
+  return `<div class="fixed inset-0 z-50 bg-gray-50 flex items-center justify-center">
+    <div class="w-full max-w-lg px-6 fadeup">
+      <div class="flex items-center justify-center gap-2 mb-6">
+        ${[1,1,0,0].map((done,i)=>`<span class="w-8 h-8 rounded-full flex items-center justify-center ${i<2?'bg-emerald-500 text-white':(i===2?'bg-gray-900 text-white':'bg-gray-200 text-gray-400')}">${i<2?ic('check','w-4 h-4'):(i===2?ic('download','w-4 h-4'):ic('check','w-4 h-4'))}</span>${i<3?'<span class="w-8 h-0.5 bg-gray-200"></span>':''}`).join('')}
+      </div>
+      <h1 class="text-3xl font-bold text-center">Getting things ready</h1>
+      <p class="text-gray-500 text-center mt-2">You can start using Meetily after downloading the Transcription Engine.</p>
+      <div class="rounded-lg border border-gray-200 bg-white p-4 mt-6">
+        <div class="flex items-center justify-between"><div class="flex items-center gap-3"><span class="w-10 h-10 rounded-full bg-gray-100 text-gray-600 flex items-center justify-center">${ic('mic','w-5 h-5')}</span><div><div class="font-semibold">Transcription Engine</div><div class="text-xs text-gray-400">~670 MB</div></div></div><span class="text-emerald-500">${ic('check','w-5 h-5')}</span></div>
+        <div class="mt-3 h-1.5 rounded-full bg-gray-100"><div class="h-1.5 rounded-full bg-gray-900" style="width:100%"></div></div>
+        <div class="flex justify-between text-xs text-gray-400 mt-1"><span>670 / 670 MB</span><span>100%</span></div>
+      </div>
+      <div class="rounded-lg border border-gray-200 bg-white p-4 mt-4">
+        <div class="flex items-center justify-between"><div class="flex items-center gap-3"><span class="w-10 h-10 rounded-full bg-gray-100 text-gray-600 flex items-center justify-center">${ic('sparkles','w-5 h-5')}</span><div><div class="font-semibold">Summary Engine</div><div class="text-xs text-gray-400">~1.2 GiB</div></div></div><span class="text-gray-300 animate-spin">${ic('download','w-5 h-5')}</span></div>
+        <div class="mt-3 h-1.5 rounded-full bg-gray-100"><div class="h-1.5 rounded-full bg-gray-900" style="width:45%"></div></div>
+        <div class="flex justify-between text-xs text-gray-400 mt-1"><span>549 / 1221 MiB</span><span>12.4 MiB/s · 45%</span></div>
+      </div>
+      <button data-action="hide-onboarding" class="w-full bg-gray-900 hover:bg-black text-white rounded-md py-3 mt-6 font-medium">Continue</button>
+    </div>
+  </div>`;
+}
+
+/* ============================== RENDER / ROUTER ============================== */
+function renderMain(){ return state.view==='meeting'?viewMeeting():state.view==='settings'?viewSettings():viewHome(); }
+function render(){ el('#sidebar').innerHTML = renderSidebar(); el('#main').innerHTML = renderMain(); }
+function navigate(view, id){ if(id) state.meetingId=id; state.view=view; if(view!=='home'&&state.recording) stopRecording(true); render(); }
+
+/* ---- Recording simulation ---- */
+const SIM_LINES = [
+  {s:'Others',x:"Okay, let's get started. First topic is the launch checklist."},
+  {s:'You',x:"Great. The onboarding fixes are merged, so we're unblocked on QA."},
+  {s:'Others',x:"Any risk on the timeline for the export feature?"},
+  {s:'You',x:"None that I can see — we should be able to ship it Thursday."},
+  {s:'Others',x:"Perfect. I'll circulate the release notes after this call."},
+];
+function startRecording(){ state.recording=true; state.recSecs=0; state.recLines=[]; state.view='home'; render();
+  let idx=0;
+  recTimer=setInterval(()=>{ state.recSecs++;
+    const t=el('#rec-timer'); if(t) t.textContent=fmtTime(state.recSecs);
+    if(state.recSecs%3===0 && idx<SIM_LINES.length){ const s=SIM_LINES[idx++]; const line={t:fmtTime(state.recSecs),s:s.s,x:s.x}; state.recLines.push(line);
+      const lt=el('#live-transcript'); if(lt){ const listening=lt.querySelector('.text-blue-500'); const div=document.createElement('div'); div.innerHTML=transcriptRow(line); lt.insertBefore(div.firstChild, listening); lt.scrollTop=lt.scrollHeight; } }
+  },1000);
+}
+function stopRecording(silent){ clearInterval(recTimer); recTimer=null; state.recording=false;
+  if(state.recLines.length){ const id='m'+(DEMO.meetings.length+1);
+    DEMO.meetings.unshift({ id, title:'New Recording', date:'Jul 16, 2026 · just now', transcript:state.recLines.slice(),
+      summary:{ intro:'Auto-generated summary of the recorded session.', sections:[{title:'Key Points', items:['Onboarding fixes merged; QA unblocked.','Export feature on track to ship Thursday.']},{title:'Action Items', items:['Circulate release notes after the call.']}] } });
+    state.recLines=[]; if(!silent){ navigate('meeting', id); return; } }
+  state.recLines=[]; if(!silent) render();
+}
+
+/* ============================== EVENTS ============================== */
+document.addEventListener('click', e=>{
+  const t = e.target.closest('[data-action]'); if(!t) return;
+  const a = t.dataset.action;
+  if(a==='go-home') navigate('home');
+  else if(a==='go-settings') navigate('settings');
+  else if(a==='open-meeting') navigate('meeting', t.dataset.id);
+  else if(a==='set-tab'){ state.tab=t.dataset.tab; render(); }
+  else if(a==='toggle-sidebar'){ state.collapsed=!state.collapsed; render(); }
+  else if(a==='toggle-record'){ state.recording?stopRecording(false):startRecording(); }
+  else if(a==='show-onboarding'){ el('#overlay').innerHTML=overlayOnboarding(); }
+  else if(a==='hide-onboarding'){ el('#overlay').innerHTML=''; }
+  else if(a==='toggle-lang'){ const c=t.dataset.c; state.pins.includes(c)?state.pins=state.pins.filter(x=>x!==c):(state.pins.length<5&&state.pins.push(c)); render(); }
+  else if(a==='delete-meeting'){ e.stopPropagation(); DEMO.meetings=DEMO.meetings.filter(m=>m.id!==t.dataset.id); if(state.meetingId===t.dataset.id) state.view='home'; render(); }
+  else if(a==='edit-meeting'){ e.stopPropagation(); const m=meeting(t.dataset.id); const n=prompt('Rename meeting', m.title); if(n){ m.title=n; render(); } }
+});
+document.addEventListener('input', e=>{
+  const t = e.target.closest('[data-action="search"]'); if(!t) return;
+  state.query = t.value; const pos = t.selectionStart;
+  el('#sidebar').innerHTML = renderSidebar();
+  const inp = el('[data-action="search"]'); if(inp){ inp.focus(); try{ inp.setSelectionRange(pos,pos); }catch(_){} }
+});
+
+/* first paint: show onboarding once, then the app */
+render();
+el('#overlay').innerHTML = overlayOnboarding();
+</script>
+</body>
+</html>

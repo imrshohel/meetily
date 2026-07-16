@@ -173,6 +173,10 @@ export function useTranscriptRecovery(): UseTranscriptRecoveryReturn {
         audio_start_time: (t as any).audio_start_time,
         audio_end_time: (t as any).audio_end_time,
         duration: (t as any).duration,
+        // Feature 001 (T020 / FR-004): carry source attribution so recovered
+        // interrupted-session segments keep their Me / Guest labels. NULL = no badge.
+        audio_source: (t as any).audio_source ?? null,
+        source_confidence: (t as any).source_confidence ?? null,
       }));
 
       // 6. Save to backend database using existing save utilities

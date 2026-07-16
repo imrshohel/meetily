@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<title>Meetily — Onboarding</title>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    darkMode: ['class'],
+    theme: {
+      extend: {
+        fontFamily: { sans: ['"Source Sans 3"', 'system-ui', 'sans-serif'] },
+        colors: {
+          background: 'hsl(var(--background))', foreground: 'hsl(var(--foreground))',
+          border: 'hsl(var(--border))', input: 'hsl(var(--input))', ring: 'hsl(var(--ring))',
+          tertiary: '#64748b',
+          primary: { DEFAULT: 'hsl(var(--primary))', foreground: 'hsl(var(--primary-foreground))' },
+          secondary: { DEFAULT: 'hsl(var(--secondary))', foreground: 'hsl(var(--secondary-foreground))' },
+          card: { DEFAULT: 'hsl(var(--card))', foreground: 'hsl(var(--card-foreground))' },
+          popover: { DEFAULT: 'hsl(var(--popover))', foreground: 'hsl(var(--popover-foreground))' },
+          muted: { DEFAULT: 'hsl(var(--muted))', foreground: 'hsl(var(--muted-foreground))' },
+          accent: { DEFAULT: 'hsl(var(--accent))', foreground: 'hsl(var(--accent-foreground))' },
+          destructive: { DEFAULT: 'hsl(var(--destructive))', foreground: 'hsl(var(--destructive-foreground))' },
+        },
+        borderRadius: { lg: 'var(--radius)', md: 'calc(var(--radius) - 2px)', sm: 'calc(var(--radius) - 4px)' },
+      },
+    },
+  };
+</script>
+<style>
+  :root {
+    --background: 0 0% 100%; --foreground: 0 0% 3.9%;
+    --card: 0 0% 100%; --card-foreground: 0 0% 3.9%;
+    --popover: 0 0% 100%; --popover-foreground: 0 0% 3.9%;
+    --primary: 0 0% 9%; --primary-foreground: 0 0% 98%;
+    --secondary: 0 0% 96.1%; --secondary-foreground: 0 0% 9%;
+    --muted: 0 0% 96.1%; --muted-foreground: 0 0% 45.1%;
+    --accent: 0 0% 96.1%; --accent-foreground: 0 0% 9%;
+    --destructive: 0 84.2% 60.2%; --destructive-foreground: 0 0% 98%;
+    --border: 0 0% 89.8%; --input: 0 0% 89.8%; --ring: 0 0% 3.9%; --radius: 0.5rem;
+  }
+  html, body { height: 100%; }
+  body { font-family: 'Source Sans 3', system-ui, sans-serif; background: hsl(var(--background)); color: hsl(var(--foreground)); overflow: hidden; }
+  .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+  .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+  .custom-scrollbar::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 3px; }
+  .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #9ca3af; }
+  .custom-scrollbar { scrollbar-width: thin; scrollbar-color: #d1d5db transparent; }
+  @keyframes fade-in-up { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+  .animate-fade-in-up { animation: fade-in-up 0.5s ease-out forwards; }
+  @keyframes pulse-bar { 0%,100% { transform: scaleY(0.4); } 50% { transform: scaleY(1); } }
+  .audio-bar { animation: pulse-bar 0.9s ease-in-out infinite; transform-origin: center; }
+  /* lightweight prose for summary content */
+  .mock-prose h3 { font-size: 18px; font-weight: 600; margin: 1rem 0 .4rem; }
+  .mock-prose ul { list-style: disc; padding-left: 1.25rem; }
+  .mock-prose li { margin: .2rem 0; font-size: 15px; }
+</style>
+
+</head>
+<body class="antialiased">
+<div class="fixed inset-0 bg-gray-50 flex items-center justify-center z-50 overflow-hidden">
+  <div class="w-full max-w-2xl h-full max-h-screen flex flex-col px-6 py-6">
+
+    <!-- Progress Indicator (step 3 of 4) -->
+    <div class="mb-2 relative flex-shrink-0">
+      <div class="mb-8">
+        <div class="flex items-center justify-center gap-2">
+          <!-- Step 1: completed -->
+          <button class="relative flex items-center justify-center transition-all duration-300 w-7 h-7 bg-green-600 rounded-full cursor-pointer">
+            <svg class="w-4 h-4 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+          </button>
+          <div class="h-0.5 w-6 transition-all duration-300 bg-green-600"></div>
+          <!-- Step 2: completed -->
+          <button class="relative flex items-center justify-center transition-all duration-300 w-7 h-7 bg-green-600 rounded-full cursor-pointer">
+            <svg class="w-4 h-4 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+          </button>
+          <div class="h-0.5 w-6 transition-all duration-300 bg-green-600"></div>
+          <!-- Step 3: active (Download icon) -->
+          <button class="relative flex items-center justify-center transition-all duration-300 w-8 h-8 bg-gray-900 rounded-full cursor-default">
+            <svg class="w-4 h-4 text-white transition-all duration-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+          </button>
+          <div class="h-0.5 w-6 transition-all duration-300 bg-gray-300"></div>
+          <!-- Step 4: inactive (CheckCircle2 fallback) -->
+          <button class="relative flex items-center justify-center transition-all duration-300 w-6 h-6 bg-gray-300 rounded-full cursor-default" disabled>
+            <svg class="w-3 h-3 text-gray-600 transition-all duration-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Header -->
+    <div class="mb-4 text-center space-y-3 flex-shrink-0">
+      <h1 class="text-4xl font-semibold text-gray-900">Getting things ready</h1>
+      <p class="text-base text-gray-600 max-w-md mx-auto">You can start using Meetily after downloading the Transcription Engine.</p>
+    </div>
+
+    <!-- Content -->
+    <div class="flex-1 overflow-y-auto pr-2">
+      <div class="space-y-6">
+        <div class="flex flex-col items-center space-y-6">
+
+          <!-- Download Cards -->
+          <div class="w-full max-w-lg space-y-4">
+
+            <!-- Transcription Engine (completed) -->
+            <div class="bg-white rounded-xl border border-gray-200 p-5">
+              <div class="flex items-center justify-between mb-4">
+                <div class="flex items-center gap-3">
+                  <div class="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center">
+                    <svg class="w-5 h-5 text-gray-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+                  </div>
+                  <div>
+                    <h3 class="font-medium text-gray-900">Transcription Engine</h3>
+                    <p class="text-sm text-gray-500">~670 MB</p>
+                  </div>
+                </div>
+                <div>
+                  <div class="w-6 h-6 rounded-full bg-green-100 flex items-center justify-center">
+                    <svg class="w-4 h-4 text-green-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+                  </div>
+                </div>
+              </div>
+              <div class="space-y-2">
+                <div class="w-full h-2 bg-gray-200 rounded-full overflow-hidden">
+                  <div class="h-full bg-gradient-to-r from-gray-700 to-gray-900 rounded-full transition-all duration-300" style="width: 100%"></div>
+                </div>
+                <div class="flex items-center justify-between text-sm">
+                  <span class="text-gray-600">670.0 MB / 670.0 MB</span>
+                  <div class="flex items-center gap-2">
+                    <span class="font-semibold text-gray-900">100%</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Summary Engine (downloading) -->
+            <div class="bg-white rounded-xl border border-gray-200 p-5">
+              <div class="flex items-center justify-between mb-4">
+                <div class="flex items-center gap-3">
+                  <div class="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center">
+                    <svg class="w-5 h-5 text-gray-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/><path d="M4 17v2"/><path d="M5 18H3"/></svg>
+                  </div>
+                  <div>
+                    <h3 class="font-medium text-gray-900">Summary Engine</h3>
+                    <p class="text-sm text-gray-500">~1.2 GiB</p>
+                  </div>
+                </div>
+                <div>
+                  <svg class="w-5 h-5 text-gray-700 animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>
+                </div>
+              </div>
+              <div class="space-y-2">
+                <div class="w-full h-2 bg-gray-200 rounded-full overflow-hidden">
+                  <div class="h-full bg-gradient-to-r from-gray-700 to-gray-900 rounded-full transition-all duration-300" style="width: 45%"></div>
+                </div>
+                <div class="flex items-center justify-between text-sm">
+                  <span class="text-gray-600">549.5 MiB / 1221.0 MiB</span>
+                  <div class="flex items-center gap-2">
+                    <span class="text-gray-500">12.4 MiB/s</span>
+                    <span class="font-semibold text-gray-900">45%</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- Background download info message -->
+          <div class="w-full max-w-lg bg-gray-100 rounded-lg p-4 text-sm text-gray-800">
+            <div class="flex items-start gap-3">
+              <svg class="w-5 h-5 text-gray-600 flex-shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+              <div>
+                <p class="font-medium">You can continue while this finishes</p>
+                <p class="text-gray-700 mt-1">Download will continue in the background.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Continue Button -->
+          <div class="w-full max-w-xs">
+            <button class="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium transition-colors w-full h-11 bg-gray-900 hover:bg-gray-800 text-white">
+              Continue
+            </button>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+</body>
+</html>

@@ -26,6 +26,8 @@ export interface StoredTranscript {
   audio_start_time?: number;  // Recording-relative start time in seconds
   audio_end_time?: number;    // Recording-relative end time in seconds
   duration?: number;          // Duration in seconds
+  audio_source?: string | null;      // Feature 001: 'microphone' | 'system' | 'mixed' | 'unknown'
+  source_confidence?: number | null; // Feature 001: 0..1 (NULL/absent = no attribution)
   [key: string]: any;         // Allow additional fields from TranscriptUpdate
 }
 

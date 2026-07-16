@@ -39,6 +39,10 @@ pub mod playback_monitor; // NEW: Playback device detection for BT warnings
 // Transcription module (provider abstraction, engine management, worker pool)
 pub mod transcription;
 
+// NEW (feature 001): per-VAD-segment audio source attribution — Me (mic) / Guest (system).
+// Ported from upstream PR #539 (wording-agnostic 4-state enum; Me/Guest mapping lives in the UI).
+pub mod source_attribution;
+
 // Shared utilities for import and retranscription
 pub(crate) mod common;
 

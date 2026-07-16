@@ -104,6 +104,9 @@ export function ConfigProvider({ children }: { children: ReactNode }) {
     whisperModel: 'large-v3',
     ollamaEndpoint: null
   });
+  // True once the saved model config has been fetched. Gates the Ollama model probe so it
+  // never fires against the transient default provider ('ollama') before the real config loads.
+  const [modelConfigLoaded, setModelConfigLoaded] = useState(false);
 
   // Transcript model configuration state
   const [transcriptModelConfig, setTranscriptModelConfig] = useState<TranscriptModelProps>({
@@ -175,8 +178,17 @@ export function ConfigProvider({ children }: { children: ReactNode }) {
   const preferencesLoadedRef = useRef(false);
   const isLoadingRef = useRef(false);
 
-  // Load Ollama models (uses saved endpoint, re-runs when endpoint changes after config load)
+  // Load Ollama models — only when the Ollama provider is actually selected AND the saved
+  // config has loaded. Avoids the 5s startup timeout probing a server you don't run when on
+  // another provider (built-in llama.cpp, Claude, Groq, ...) or against the transient default
+  // 'ollama' before config load. Re-runs when the provider or endpoint changes.
   useEffect(() => {
+    if (!modelConfigLoaded || modelConfig.provider !== 'ollama') {
+      // Not using Ollama → clear any stale model list / error, and skip the server probe.
+      setModels([]);
+      setError('');
+      return;
+    }
     const loadModels = async () => {
       try {
         const endpoint = modelConfig.ollamaEndpoint || null;
@@ -189,7 +201,7 @@ export function ConfigProvider({ children }: { children: ReactNode }) {
       }
     };
     loadModels();
-  }, [modelConfig.ollamaEndpoint]);
+  }, [modelConfigLoaded, modelConfig.provider, modelConfig.ollamaEndpoint]);
 
   // Load transcript configuration on mount
   useEffect(() => {
@@ -286,6 +298,10 @@ export function ConfigProvider({ children }: { children: ReactNode }) {
         }
       } catch (error) {
         console.error('Failed to fetch saved model config in ConfigContext:', error);
+      } finally {
+        // Mark loaded on every path (success, no-data, early-return, or error) so the
+        // Ollama probe can make its provider decision against the resolved config.
+        setModelConfigLoaded(true);
       }
     };
     fetchModelConfig();

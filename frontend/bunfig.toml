@@ -1,0 +1,5 @@
+# Feature 001 — register happy-dom as a DOM environment for `bun test` so React
+# component tests (e.g. tests/components/SourceBadge.test.tsx) can render. Pure
+# logic tests (tests/lib/*.test.ts) are unaffected by the added globals.
+[test]
+preload = ["./happydom.ts"]

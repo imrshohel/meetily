@@ -45,6 +45,8 @@ export function TranscriptPanel({
       endTime: t.audio_end_time,
       text: t.text,
       confidence: t.confidence,
+      audioSource: t.audio_source,
+      sourceConfidence: t.source_confidence,
     })),
     [transcripts]
   );

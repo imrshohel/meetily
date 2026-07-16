@@ -22,6 +22,12 @@ pub struct TranscriptSegment {
     pub display_time: String,   // Formatted time for display like "[02:15]"
     pub confidence: f32,
     pub sequence_id: u64,
+    // Feature 001: per-segment source attribution, carried through get_transcript_history and the
+    // on-disk JSON export so a mid-recording reload keeps Me/Guest labels. NULL = unlabelled.
+    #[serde(default)]
+    pub audio_source: Option<String>,
+    #[serde(default)]
+    pub source_confidence: Option<f64>,
 }
 
 /// Meeting metadata structure
@@ -129,6 +135,8 @@ impl RecordingSaver {
             display_time: "[00:00]".to_string(),
             confidence: 1.0,
             sequence_id: 0,
+            audio_source: None,
+            source_confidence: None,
         };
         self.add_transcript_segment(segment);
     }

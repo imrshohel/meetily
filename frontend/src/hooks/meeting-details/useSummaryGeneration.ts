@@ -6,6 +6,7 @@ import { invoke as invokeTauri } from '@tauri-apps/api/core';
 import { toast } from 'sonner';
 import Analytics from '@/lib/analytics';
 import { isOllamaNotInstalledError } from '@/lib/utils';
+import { formatTranscriptLine } from '@/lib/transcriptSource';
 import { BuiltInModelInfo } from '@/lib/builtin-ai';
 import {
   detectAndCacheSummaryLanguage,
@@ -446,8 +447,9 @@ export function useSummaryGeneration({
 
     return {
       transcriptText: allTranscripts
-        .map(t => `${formatTime(t.audio_start_time, t.timestamp)} ${t.text}`)
+        .map(t => formatTranscriptLine(t, formatTime(t.audio_start_time, t.timestamp)))
         .join('\n'),
+      // transcriptTexts feeds language detection only — kept raw so labels don't skew it.
       transcriptTexts: allTranscripts.map(t => t.text),
     };
   }, []);

@@ -1,4 +1,5 @@
 use std::sync::Arc;
+use std::sync::Mutex;
 use tokio::sync::mpsc;
 use anyhow::Result;
 use log::{debug, error, info, warn};
@@ -12,6 +13,7 @@ use super::devices::get_safe_recording_devices_macos;
 use super::devices::{default_input_device, default_output_device};
 use super::recording_state::{RecordingState, AudioChunk, DeviceType as RecordingDeviceType};
 use super::pipeline::AudioPipelineManager;
+use super::source_attribution::SourceAttributionTimeline;
 use super::stream::AudioStreamManager;
 use super::recording_saver::RecordingSaver;
 use super::device_monitor::{AudioDeviceMonitor, DeviceEvent, DeviceMonitorType};
@@ -29,6 +31,11 @@ pub struct RecordingManager {
     recording_saver: RecordingSaver,
     device_monitor: Option<AudioDeviceMonitor>,
     device_event_receiver: Option<mpsc::UnboundedReceiver<DeviceEvent>>,
+    // T012: source-attribution timeline shared with the pipeline (which appends per-window
+    // mic/system energy) and the transcription worker (which reads it via classify_segment).
+    // A fresh one is created per recording in start_recording; recording_commands fetches it
+    // via source_timeline() to hand to start_transcription_task.
+    source_timeline: Arc<Mutex<SourceAttributionTimeline>>,
 }
 
 // SAFETY: RecordingManager contains types that we've marked as Send
@@ -49,6 +56,7 @@ impl RecordingManager {
             recording_saver: RecordingSaver::new(),
             device_monitor: Some(device_monitor),
             device_event_receiver: Some(device_event_receiver),
+            source_timeline: Arc::new(Mutex::new(SourceAttributionTimeline::new())),
         }
     }
 
@@ -106,12 +114,19 @@ impl RecordingManager {
         // Start the audio processing pipeline with FFmpeg adaptive mixer
         // Pipeline will: 1) Mix mic+system audio with adaptive buffering, 2) Send mixed to recording_sender,
         // 3) Apply VAD and send speech segments to transcription
+        // T012: fresh shared attribution timeline for this recording session. The pipeline
+        // appends per-window mic/system energy to it; the transcription worker reads it via
+        // classify_segment. recording_commands retrieves it through source_timeline().
+        let source_timeline = Arc::new(Mutex::new(SourceAttributionTimeline::new()));
+        self.source_timeline = source_timeline.clone();
+
         self.pipeline_manager.start(
             self.state.clone(),
             transcription_sender,
             0, // Ignored - using dynamic sizing internally
             48000, // 48kHz sample rate
             Some(recording_sender), // CRITICAL: Pass recording sender to receive pre-mixed audio
+            Some(source_timeline), // T012: pipeline feeds the shared attribution timeline
             mic_name,
             mic_kind,
             sys_name,
@@ -139,6 +154,13 @@ impl RecordingManager {
                self.stream_manager.active_stream_count());
 
         Ok(transcription_receiver)
+    }
+
+    /// Shared source-attribution timeline for the current recording (T012). Fed by the audio
+    /// pipeline and read by the transcription worker via classify_segment. recording_commands
+    /// calls this right after start_recording to hand the same handle to start_transcription_task.
+    pub fn source_timeline(&self) -> Arc<Mutex<SourceAttributionTimeline>> {
+        self.source_timeline.clone()
     }
 
     /// Start recording with default devices and auto_save setting

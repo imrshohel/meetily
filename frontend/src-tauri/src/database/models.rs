@@ -35,6 +35,9 @@ pub struct Transcript {
     pub audio_start_time: Option<f64>,
     pub audio_end_time: Option<f64>,
     pub duration: Option<f64>,
+    // Speaker source attribution (Me / Guest labels); NULL = attribution unavailable
+    pub audio_source: Option<String>,
+    pub source_confidence: Option<f64>,
 }
 
 #[derive(Debug, Clone, FromRow, Serialize, Deserialize)]
@@ -127,4 +130,95 @@ pub struct TranscriptSetting {
     #[sqlx(rename = "openaiApiKey")]
     #[serde(rename = "openaiApiKey")]
     pub openai_api_key: Option<String>,
+}
+
+/// Valid `audio_source` wire values for a transcript segment (per contracts/ipc-and-schema.md
+/// and data-model.md). Kept local to avoid coupling the database module to `audio::source_attribution`.
+const VALID_AUDIO_SOURCES: [&str; 4] = ["microphone", "system", "mixed", "unknown"];
+
+/// Normalizes transcript speaker-source attribution fields before persistence so the DB `CHECK`
+/// constraints can never be violated by frontend/event input.
+///
+/// - Maps any `audio_source` outside {microphone, system, mixed, unknown} to `None`.
+/// - Drops `source_confidence` when there is no valid `audio_source`.
+/// - Sets `source_confidence` to `None` when it is non-finite or outside `[0.0, 1.0]`
+///   (per data-model.md §Validation / testing-strategy.md: "NaN/>1 confidence -> NULL" — NULL, not clamp).
+pub fn normalize_transcript_source_fields(
+    source: Option<String>,
+    confidence: Option<f64>,
+) -> (Option<String>, Option<f64>) {
+    let source = source.filter(|s| VALID_AUDIO_SOURCES.contains(&s.as_str()));
+
+    if source.is_none() {
+        // No (valid) source => confidence is meaningless.
+        return (None, None);
+    }
+
+    let confidence = confidence.filter(|c| c.is_finite() && (0.0..=1.0).contains(c));
+
+    (source, confidence)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::normalize_transcript_source_fields;
+
+    #[test]
+    fn keeps_valid_source_and_confidence() {
+        let (s, c) = normalize_transcript_source_fields(Some("microphone".to_string()), Some(0.8));
+        assert_eq!(s.as_deref(), Some("microphone"));
+        assert_eq!(c, Some(0.8));
+    }
+
+    #[test]
+    fn accepts_all_valid_sources() {
+        for src in ["microphone", "system", "mixed", "unknown"] {
+            let (s, _) = normalize_transcript_source_fields(Some(src.to_string()), Some(0.5));
+            assert_eq!(s.as_deref(), Some(src));
+        }
+    }
+
+    #[test]
+    fn drops_confidence_when_source_missing() {
+        let (s, c) = normalize_transcript_source_fields(None, Some(0.9));
+        assert_eq!(s, None);
+        assert_eq!(c, None);
+    }
+
+    #[test]
+    fn maps_out_of_enum_source_to_none_and_drops_confidence() {
+        let (s, c) = normalize_transcript_source_fields(Some("speaker".to_string()), Some(0.9));
+        assert_eq!(s, None);
+        assert_eq!(c, None);
+    }
+
+    #[test]
+    fn nulls_out_of_range_confidence() {
+        // Contract: an out-of-range confidence is set to NULL (never clamped).
+        let (_, hi) = normalize_transcript_source_fields(Some("system".to_string()), Some(1.7));
+        assert_eq!(hi, None);
+        let (_, lo) = normalize_transcript_source_fields(Some("system".to_string()), Some(-0.4));
+        assert_eq!(lo, None);
+        // Boundaries are kept.
+        let (_, one) = normalize_transcript_source_fields(Some("system".to_string()), Some(1.0));
+        assert_eq!(one, Some(1.0));
+        let (_, zero) = normalize_transcript_source_fields(Some("system".to_string()), Some(0.0));
+        assert_eq!(zero, Some(0.0));
+    }
+
+    #[test]
+    fn nulls_non_finite_confidence() {
+        let (_, nan) = normalize_transcript_source_fields(Some("mixed".to_string()), Some(f64::NAN));
+        assert_eq!(nan, None);
+        let (_, inf) =
+            normalize_transcript_source_fields(Some("mixed".to_string()), Some(f64::INFINITY));
+        assert_eq!(inf, None);
+    }
+
+    #[test]
+    fn allows_source_without_confidence() {
+        let (s, c) = normalize_transcript_source_fields(Some("microphone".to_string()), None);
+        assert_eq!(s.as_deref(), Some("microphone"));
+        assert_eq!(c, None);
+    }
 }

@@ -28,8 +28,11 @@ macro_rules! perf_trace {
     ($($arg:tt)*) => {};
 }
 
-// Make these macros available to other modules
+// Make these macros available to other modules (retained perf-logging utility per CLAUDE.md;
+// currently no crate-wide importer, so allow the unused re-export rather than dropping the API).
+#[allow(unused_imports)]
 pub(crate) use perf_debug;
+#[allow(unused_imports)]
 pub(crate) use perf_trace;
 
 // Re-export async logging macros for external use (removed due to macro conflicts)
@@ -387,6 +390,53 @@ pub fn get_language_preference_internal() -> Option<String> {
     LANGUAGE_PREFERENCE.lock().ok().map(|lang| lang.clone())
 }
 
+// Speaker-labels (Me / Guest) feature toggle (T024).
+// Persisted in the app-wide settings store ("store.json") via tauri_plugin_store, matching
+// the idiom used by recording_preferences.rs / onboarding.rs / api.rs. Default is ON (true)
+// when unset, per the LOCKED mockup Settings → Transcription toggle.
+#[tauri::command]
+async fn get_speaker_labels_enabled<R: Runtime>(app: AppHandle<R>) -> Result<bool, String> {
+    use tauri_plugin_store::StoreExt;
+    let store = app
+        .store("store.json")
+        .map_err(|e| format!("Failed to access settings store: {}", e))?;
+    // Default to ON (true) when the key has never been written.
+    let enabled = store
+        .get("speaker_labels_enabled")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(true);
+    Ok(enabled)
+}
+
+#[tauri::command]
+async fn set_speaker_labels_enabled<R: Runtime>(
+    app: AppHandle<R>,
+    enabled: bool,
+) -> Result<(), String> {
+    use tauri_plugin_store::StoreExt;
+    let store = app
+        .store("store.json")
+        .map_err(|e| format!("Failed to access settings store: {}", e))?;
+    store.set("speaker_labels_enabled", enabled);
+    store
+        .save()
+        .map_err(|e| format!("Failed to persist settings store: {}", e))?;
+    log_info!("Set speaker_labels_enabled to: {}", enabled);
+    Ok(())
+}
+
+// Internal helper to read the speaker-labels toggle from within Rust code (e.g. the
+// transcription worker reads it once at recording start — T025). Defaults to true (ON)
+// when unset or on any store access error.
+pub fn get_speaker_labels_enabled_internal<R: Runtime>(app: &AppHandle<R>) -> bool {
+    use tauri_plugin_store::StoreExt;
+    app.store("store.json")
+        .ok()
+        .and_then(|store| store.get("speaker_labels_enabled"))
+        .and_then(|v| v.as_bool())
+        .unwrap_or(true)
+}
+
 pub fn run() {
     log::set_max_level(log::LevelFilter::Info);
 
@@ -692,6 +742,9 @@ pub fn run() {
             audio::recording_preferences::get_audio_backend_info,
             // Language preference commands
             set_language_preference,
+            // Speaker-labels (Me / Guest) toggle commands (T024)
+            get_speaker_labels_enabled,
+            set_speaker_labels_enabled,
             // Notification system commands
             notifications::commands::get_notification_settings,
             notifications::commands::set_notification_settings,

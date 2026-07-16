@@ -315,6 +315,9 @@ export function TranscriptProvider({ children }: { children: ReactNode }) {
             audio_start_time: update.audio_start_time,
             audio_end_time: update.audio_end_time,
             duration: update.duration,
+            // NEW (feature 001): carry per-segment source attribution from the event onto the live segment.
+            audio_source: update.audio_source,
+            source_confidence: update.source_confidence,
           };
 
           // Add to buffer
@@ -383,6 +386,9 @@ export function TranscriptProvider({ children }: { children: ReactNode }) {
             audio_start_time: segment.audio_start_time,
             audio_end_time: segment.audio_end_time,
             duration: segment.duration,
+            // Feature 001: carry source attribution so a mid-recording reload keeps Me/Guest labels.
+            audio_source: segment.audio_source,
+            source_confidence: segment.source_confidence,
           }));
 
           setTranscripts(formattedTranscripts);
@@ -424,6 +430,9 @@ export function TranscriptProvider({ children }: { children: ReactNode }) {
       audio_start_time: update.audio_start_time,
       audio_end_time: update.audio_end_time,
       duration: update.duration,
+      // NEW (feature 001): carry source attribution through the manual addTranscript path too.
+      audio_source: update.audio_source,
+      source_confidence: update.source_confidence,
     };
 
     setTranscripts(prev => {

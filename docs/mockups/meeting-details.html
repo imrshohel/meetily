@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<title>Meetily — Meeting Details</title>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    darkMode: ['class'],
+    theme: {
+      extend: {
+        fontFamily: { sans: ['"Source Sans 3"', 'system-ui', 'sans-serif'] },
+        colors: {
+          background: 'hsl(var(--background))', foreground: 'hsl(var(--foreground))',
+          border: 'hsl(var(--border))', input: 'hsl(var(--input))', ring: 'hsl(var(--ring))',
+          tertiary: '#64748b',
+          primary: { DEFAULT: 'hsl(var(--primary))', foreground: 'hsl(var(--primary-foreground))' },
+          secondary: { DEFAULT: 'hsl(var(--secondary))', foreground: 'hsl(var(--secondary-foreground))' },
+          card: { DEFAULT: 'hsl(var(--card))', foreground: 'hsl(var(--card-foreground))' },
+          popover: { DEFAULT: 'hsl(var(--popover))', foreground: 'hsl(var(--popover-foreground))' },
+          muted: { DEFAULT: 'hsl(var(--muted))', foreground: 'hsl(var(--muted-foreground))' },
+          accent: { DEFAULT: 'hsl(var(--accent))', foreground: 'hsl(var(--accent-foreground))' },
+          destructive: { DEFAULT: 'hsl(var(--destructive))', foreground: 'hsl(var(--destructive-foreground))' },
+        },
+        borderRadius: { lg: 'var(--radius)', md: 'calc(var(--radius) - 2px)', sm: 'calc(var(--radius) - 4px)' },
+      },
+    },
+  };
+</script>
+<style>
+  :root {
+    --background: 0 0% 100%; --foreground: 0 0% 3.9%;
+    --card: 0 0% 100%; --card-foreground: 0 0% 3.9%;
+    --popover: 0 0% 100%; --popover-foreground: 0 0% 3.9%;
+    --primary: 0 0% 9%; --primary-foreground: 0 0% 98%;
+    --secondary: 0 0% 96.1%; --secondary-foreground: 0 0% 9%;
+    --muted: 0 0% 96.1%; --muted-foreground: 0 0% 45.1%;
+    --accent: 0 0% 96.1%; --accent-foreground: 0 0% 9%;
+    --destructive: 0 84.2% 60.2%; --destructive-foreground: 0 0% 98%;
+    --border: 0 0% 89.8%; --input: 0 0% 89.8%; --ring: 0 0% 3.9%; --radius: 0.5rem;
+  }
+  html, body { height: 100%; }
+  body { font-family: 'Source Sans 3', system-ui, sans-serif; background: hsl(var(--background)); color: hsl(var(--foreground)); overflow: hidden; }
+  .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+  .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+  .custom-scrollbar::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 3px; }
+  .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #9ca3af; }
+  .custom-scrollbar { scrollbar-width: thin; scrollbar-color: #d1d5db transparent; }
+  @keyframes fade-in-up { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+  .animate-fade-in-up { animation: fade-in-up 0.5s ease-out forwards; }
+  @keyframes pulse-bar { 0%,100% { transform: scaleY(0.4); } 50% { transform: scaleY(1); } }
+  .audio-bar { animation: pulse-bar 0.9s ease-in-out infinite; transform-origin: center; }
+  /* lightweight prose for summary content */
+  .mock-prose h3 { font-size: 18px; font-weight: 600; margin: 1rem 0 .4rem; }
+  .mock-prose ul { list-style: disc; padding-left: 1.25rem; }
+  .mock-prose li { margin: .2rem 0; font-size: 15px; }
+</style>
+
+</head>
+<body class="antialiased">
+<div class="flex">
+  <!-- ============ SIDEBAR ============ -->
+  <div class="fixed top-0 left-0 h-screen z-40">
+    <!-- Floating collapse button -->
+    <button class="absolute -right-6 top-20 z-50 p-1 bg-white hover:bg-gray-100 rounded-full shadow-lg border" style="transform: translateX(50%)">
+      <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m14 16-4-4 4-4"/></svg>
+    </button>
+
+    <div class="h-screen bg-white border-r shadow-sm flex flex-col transition-all duration-300 w-64">
+      <!-- Header with traffic-light spacing -->
+      <div class="flex-shrink-0 h-22 flex items-center">
+        <div class="flex-1">
+          <div class="p-3">
+            <!-- Logo pill -->
+            <span class="text-lg text-center border rounded-full bg-blue-50 border-white font-semibold text-gray-700 mb-2 block items-center cursor-pointer hover:opacity-80 transition-opacity">
+              <span>Meetily</span>
+            </span>
+
+            <!-- Search -->
+            <div class="relative mb-1">
+              <div role="group" class="group/input-group border-input shadow-xs relative flex w-full items-center rounded-md border outline-none transition-[color,box-shadow] h-9">
+                <input class="flex-1 rounded-none border-0 bg-transparent shadow-none focus-visible:ring-0 h-9 w-full min-w-0 px-3 py-1 text-sm outline-none placeholder:text-muted-foreground" placeholder="Search meeting content..." />
+                <div role="group" data-align="inline-start" class="text-muted-foreground flex h-auto cursor-text select-none items-center justify-center gap-2 py-1.5 text-sm font-medium order-first pl-3">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Main content - scrollable area -->
+      <div class="flex-1 flex flex-col min-h-0">
+        <!-- Fixed navigation: Home -->
+        <div class="flex-shrink-0">
+          <div class="p-3 text-lg font-semibold items-center hover:bg-gray-100 h-10 flex mx-3 mt-3 rounded-lg cursor-pointer">
+            <svg class="w-4 h-4 mr-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+            <span>Home</span>
+          </div>
+        </div>
+
+        <!-- Content area -->
+        <div class="flex-1 flex flex-col min-h-0">
+          <!-- Meeting Notes folder header (fixed) -->
+          <div class="flex-shrink-0">
+            <div>
+              <div class="flex items-center transition-all duration-150 p-3 text-lg font-semibold h-10 mx-3 mt-3 rounded-lg">
+                <svg class="w-4 h-4 mr-2 text-gray-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h6.5"/><path d="M2 6h4"/><path d="M2 10h4"/><path d="M2 14h4"/><path d="M2 18h4"/><path d="M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z"/></svg>
+                <span class="text-gray-700">Meeting Notes</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Scrollable meeting items -->
+          <div class="flex-1 overflow-y-auto custom-scrollbar min-h-0">
+            <div class="mx-3">
+              <!-- Active meeting: Weekly Product Sync -->
+              <div>
+                <div class="flex items-center transition-all duration-150 group px-3 py-2 my-0.5 rounded-md text-sm bg-blue-100 text-blue-700 font-medium cursor-pointer" style="padding-left:24px">
+                  <div class="flex flex-col w-full">
+                    <div class="flex items-center w-full">
+                      <div class="flex-shrink-0 flex items-center justify-center w-6 h-6 rounded-full mr-2 bg-gray-100">
+                        <svg class="w-3.5 h-3.5 text-gray-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg>
+                      </div>
+                      <span class="flex-1 break-words">Weekly Product Sync</span>
+                      <div class="flex items-center gap-1 opacity-100 transition-opacity duration-150">
+                        <button class="hover:text-blue-600 p-1 rounded-md hover:bg-blue-50 flex-shrink-0" aria-label="Edit meeting title">
+                          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg>
+                        </button>
+                        <button class="hover:text-red-600 p-1 rounded-md hover:bg-red-50 flex-shrink-0" aria-label="Delete meeting">
+                          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Design Review -->
+              <div>
+                <div class="flex items-center transition-all duration-150 group px-3 py-2 my-0.5 rounded-md text-sm hover:bg-gray-50 cursor-pointer" style="padding-left:24px">
+                  <div class="flex flex-col w-full">
+                    <div class="flex items-center w-full">
+                      <div class="flex-shrink-0 flex items-center justify-center w-6 h-6 rounded-full mr-2 bg-gray-100">
+                        <svg class="w-3.5 h-3.5 text-gray-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg>
+                      </div>
+                      <span class="flex-1 break-words">Design Review</span>
+                      <div class="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity duration-150">
+                        <button class="hover:text-blue-600 p-1 rounded-md hover:bg-blue-50 flex-shrink-0" aria-label="Edit meeting title">
+                          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg>
+                        </button>
+                        <button class="hover:text-red-600 p-1 rounded-md hover:bg-red-50 flex-shrink-0" aria-label="Delete meeting">
+                          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 1:1 with Sam -->
+              <div>
+                <div class="flex items-center transition-all duration-150 group px-3 py-2 my-0.5 rounded-md text-sm hover:bg-gray-50 cursor-pointer" style="padding-left:24px">
+                  <div class="flex flex-col w-full">
+                    <div class="flex items-center w-full">
+                      <div class="flex-shrink-0 flex items-center justify-center w-6 h-6 rounded-full mr-2 bg-gray-100">
+                        <svg class="w-3.5 h-3.5 text-gray-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg>
+                      </div>
+                      <span class="flex-1 break-words">1:1 with Sam</span>
+                      <div class="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity duration-150">
+                        <button class="hover:text-blue-600 p-1 rounded-md hover:bg-blue-50 flex-shrink-0" aria-label="Edit meeting title">
+                          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg>
+                        </button>
+                        <button class="hover:text-red-600 p-1 rounded-md hover:bg-red-50 flex-shrink-0" aria-label="Delete meeting">
+                          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Customer Call — Acme -->
+              <div>
+                <div class="flex items-center transition-all duration-150 group px-3 py-2 my-0.5 rounded-md text-sm hover:bg-gray-50 cursor-pointer" style="padding-left:24px">
+                  <div class="flex flex-col w-full">
+                    <div class="flex items-center w-full">
+                      <div class="flex-shrink-0 flex items-center justify-center w-6 h-6 rounded-full mr-2 bg-gray-100">
+                        <svg class="w-3.5 h-3.5 text-gray-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg>
+                      </div>
+                      <span class="flex-1 break-words">Customer Call — Acme</span>
+                      <div class="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity duration-150">
+                        <button class="hover:text-blue-600 p-1 rounded-md hover:bg-blue-50 flex-shrink-0" aria-label="Edit meeting title">
+                          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg>
+                        </button>
+                        <button class="hover:text-red-600 p-1 rounded-md hover:bg-red-50 flex-shrink-0" aria-label="Delete meeting">
+                          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Footer -->
+      <div class="flex-shrink-0 p-2 border-t border-gray-100">
+        <button class="w-full flex items-center justify-center px-3 py-2 text-sm font-medium text-white bg-red-500 hover:bg-red-600 rounded-lg transition-colors shadow-sm">
+          <svg class="w-4 h-4 mr-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+          <span>Start Recording</span>
+        </button>
+
+        <button class="w-full flex items-center justify-center px-3 py-1.5 mt-1 mb-1 text-sm font-medium text-gray-700 bg-gray-200 hover:bg-gray-300 rounded-lg transition-colors shadow-sm">
+          <svg class="w-4 h-4 mr-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+          <span>Settings</span>
+        </button>
+
+        <button class="flex items-center justify-center mb-2 cursor-pointer border-none transition-colors w-full px-3 py-1.5 mt-1 text-sm font-medium text-gray-700 bg-gray-200 hover:bg-gray-200 rounded-lg shadow-sm" title="About Meetily">
+          <svg class="text-gray-600 w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+          <span class="ml-2 text-sm text-gray-700">About</span>
+        </button>
+
+        <div class="w-full flex items-center justify-center px-3 py-1 text-xs text-gray-400">
+          v0.4.0
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ MAIN CONTENT FRAME ============ -->
+  <main class="flex-1 transition-all duration-300 ml-64">
+    <div class="pl-8">
+      <div class="flex flex-col h-screen bg-gray-50">
+  <div class="flex flex-1 overflow-hidden">
+
+    <!-- ============ LEFT: TranscriptPanel ============ -->
+    <div class="hidden md:flex md:w-1/4 lg:w-1/3 min-w-0 border-r border-gray-200 bg-white flex-col relative shrink-0">
+
+      <!-- Title area / TranscriptButtonGroup -->
+      <div class="p-4 border-b border-gray-200">
+        <div class="flex items-center justify-center w-full gap-2">
+          <div role="group" data-slot="button-group" class="flex w-fit items-stretch [&>*:not(:first-child)]:rounded-l-none [&>*:not(:first-child)]:border-l-0 [&>*:not(:last-child)]:rounded-r-none">
+            <button title="Copy Transcript" class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md font-medium transition-colors border border-input bg-background shadow-sm hover:bg-accent hover:text-accent-foreground h-8 px-3 text-xs [&_svg]:size-4 [&_svg]:shrink-0">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+              <span class="hidden lg:inline">Copy</span>
+            </button>
+            <button title="Open Recording Folder" class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md font-medium transition-colors border border-input bg-background shadow-sm hover:bg-accent hover:text-accent-foreground h-8 px-3 text-xs xl:px-4 [&_svg]:size-4 [&_svg]:shrink-0">
+              <svg xmlns="http://www.w3.org/2000/svg" class="xl:mr-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/></svg>
+              <span class="hidden lg:inline">Recording</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Transcript content -->
+      <div class="flex-1 overflow-hidden pb-4">
+        <div class="flex flex-col h-full overflow-y-auto px-4 py-2">
+          <div>
+            <div class="space-y-1">
+              <div class="mb-3"><div class="flex items-start gap-2">
+                <span class="text-xs text-gray-400 mt-1 flex-shrink-0 min-w-[50px]">[00:00]</span>
+                <div class="flex-1"><p class="text-base text-gray-800 leading-relaxed">Alright, let's kick off the weekly product sync. Main thing today is the Q3 roadmap and the mobile beta timeline.</p></div>
+              </div></div>
+              <div class="mb-3"><div class="flex items-start gap-2">
+                <span class="text-xs text-gray-400 mt-1 flex-shrink-0 min-w-[50px]">[00:11]</span>
+                <div class="flex-1"><p class="text-base text-gray-800 leading-relaxed">Sounds good. QA on the onboarding flow is almost wrapped, so we should still hit the July 30th release for the beta.</p></div>
+              </div></div>
+              <div class="mb-3"><div class="flex items-start gap-2">
+                <span class="text-xs text-gray-400 mt-1 flex-shrink-0 min-w-[50px]">[00:24]</span>
+                <div class="flex-1"><p class="text-base text-gray-800 leading-relaxed">Nice. And how's adoption looking on the analytics dashboard after the export feature went out?</p></div>
+              </div></div>
+              <div class="mb-3"><div class="flex items-start gap-2">
+                <span class="text-xs text-gray-400 mt-1 flex-shrink-0 min-w-[50px]">[00:33]</span>
+                <div class="flex-1"><p class="text-base text-gray-800 leading-relaxed">Up about twenty-two percent week over week. The CSV export is clearly what people were waiting for.</p></div>
+              </div></div>
+              <div class="mb-3"><div class="flex items-start gap-2">
+                <span class="text-xs text-gray-400 mt-1 flex-shrink-0 min-w-[50px]">[00:47]</span>
+                <div class="flex-1"><p class="text-base text-gray-800 leading-relaxed">One concern from my side — the offline-sync epic. I think we're at capacity risk and it might slip into Q4.</p></div>
+              </div></div>
+              <div class="mb-3"><div class="flex items-start gap-2">
+                <span class="text-xs text-gray-400 mt-1 flex-shrink-0 min-w-[50px]">[01:02]</span>
+                <div class="flex-1"><p class="text-base text-gray-800 leading-relaxed">Let's not risk the launch date for it. Can you scope it properly and bring back a revised estimate?</p></div>
+              </div></div>
+              <div class="mb-3"><div class="flex items-start gap-2">
+                <span class="text-xs text-gray-400 mt-1 flex-shrink-0 min-w-[50px]">[01:14]</span>
+                <div class="flex-1"><p class="text-base text-gray-800 leading-relaxed">Yeah, I'll write up the scope this week. Also, design shared new empty-state mockups for the meeting details view.</p></div>
+              </div></div>
+              <div class="mb-3"><div class="flex items-start gap-2">
+                <span class="text-xs text-gray-400 mt-1 flex-shrink-0 min-w-[50px]">[01:29]</span>
+                <div class="flex-1"><p class="text-base text-gray-800 leading-relaxed">Perfect. Let's ship the beta to the existing waitlist first, then open up public sign-ups once it's stable.</p></div>
+              </div></div>
+              <div class="mb-3"><div class="flex items-start gap-2">
+                <span class="text-xs text-gray-400 mt-1 flex-shrink-0 min-w-[50px]">[01:41]</span>
+                <div class="flex-1"><p class="text-base text-gray-800 leading-relaxed">Agreed. I'll publish the analytics export changelog to the community channel right after this call.</p></div>
+              </div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Custom prompt input -->
+      <div class="p-1 border-t border-gray-200">
+        <textarea placeholder="Add context for AI summary. For example people involved, meeting overview, objective etc..." class="w-full px-3 py-2 border border-gray-200 rounded-md text-sm focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 bg-white shadow-sm min-h-[80px] resize-y"></textarea>
+      </div>
+    </div>
+
+    <!-- ============ RIGHT: SummaryPanel ============ -->
+    <div class="flex-1 min-w-0 flex flex-col bg-white overflow-hidden">
+
+      <!-- Title area with button groups -->
+      <div class="p-4 border-b border-gray-200">
+        <div class="flex items-center justify-center w-full pt-0 gap-2">
+
+          <div class="flex-shrink-0">
+            <div role="group" data-slot="button-group" class="flex w-fit items-stretch [&>*:not(:first-child)]:rounded-l-none [&>*:not(:first-child)]:border-l-0 [&>*:not(:last-child)]:rounded-r-none">
+              <button title="Regenerate AI Summary" class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md font-medium transition-colors shadow-sm h-8 px-3 text-xs xl:px-4 bg-gradient-to-r from-blue-50 to-purple-50 hover:from-blue-100 hover:to-purple-100 border border-blue-200 [&_svg]:size-4 [&_svg]:shrink-0">
+                <svg xmlns="http://www.w3.org/2000/svg" class="xl:mr-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/><path d="M4 17v2"/><path d="M5 18H3"/></svg>
+                <span class="hidden lg:inline xl:inline">Regenerate Summary</span>
+              </button>
+              <button title="Summary language: Auto" aria-label="Set summary language" class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md font-medium transition-colors border border-input bg-background shadow-sm hover:bg-accent hover:text-accent-foreground h-8 px-3 text-xs [&_svg]:shrink-0">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/></svg>
+                <span class="hidden lg:inline">Auto</span>
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" class="text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+              </button>
+              <button title="Summary Settings" class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md font-medium transition-colors border border-input bg-background shadow-sm hover:bg-accent hover:text-accent-foreground h-8 px-3 text-xs [&_svg]:size-4 [&_svg]:shrink-0">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+                <span class="hidden lg:inline">AI Model</span>
+              </button>
+              <button title="Select summary template" class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md font-medium transition-colors border border-input bg-background shadow-sm hover:bg-accent hover:text-accent-foreground h-8 px-3 text-xs [&_svg]:size-4 [&_svg]:shrink-0">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>
+                <span class="hidden lg:inline">Template</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="flex-shrink-0">
+            <div role="group" data-slot="button-group" class="flex w-fit items-stretch [&>*:not(:first-child)]:rounded-l-none [&>*:not(:first-child)]:border-l-0 [&>*:not(:last-child)]:rounded-r-none">
+              <button title="Save Changes" class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md font-medium transition-colors border border-input bg-background shadow-sm hover:bg-accent hover:text-accent-foreground h-8 px-3 text-xs [&_svg]:size-4 [&_svg]:shrink-0">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/></svg>
+                <span class="hidden lg:inline">Save</span>
+              </button>
+              <button title="Copy Summary" class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md font-medium transition-colors border border-input bg-background shadow-sm hover:bg-accent hover:text-accent-foreground h-8 px-3 text-xs cursor-pointer [&_svg]:size-4 [&_svg]:shrink-0">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                <span class="hidden lg:inline">Copy</span>
+              </button>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- Summary content (BlockNote-rendered document) -->
+      <div class="flex-1 overflow-y-auto min-h-0">
+        <div class="p-6 w-full">
+          <div class="flex flex-col w-full">
+            <div class="w-full text-gray-900 max-w-3xl">
+              <h1 class="text-3xl font-bold tracking-tight mb-1">Weekly Product Sync</h1>
+              <p class="text-sm text-gray-500 mb-5">Jul 16, 2026 · 10:00 AM</p>
+              <p class="text-[15px] leading-relaxed text-gray-700 mb-6">The team reviewed Q3 roadmap progress, confirmed the mobile beta timeline, and resolved open questions around the analytics integration and offline-sync scope.</p>
+
+              <h2 class="text-xl font-bold mt-6 mb-3">Key Points</h2>
+              <ul class="list-disc pl-6 space-y-1.5 text-[15px] leading-relaxed text-gray-800 mb-6">
+                <li>Mobile beta is on track for a <span class="font-semibold">July 30</span> release, pending final QA on the onboarding flow.</li>
+                <li>Analytics dashboard adoption grew <span class="font-semibold">22% week-over-week</span> after the CSV export feature shipped.</li>
+                <li>Engineering flagged capacity risk on the offline-sync epic; it may slip to Q4.</li>
+                <li>Design shared updated empty-state mockups for the meeting details view.</li>
+              </ul>
+
+              <h2 class="text-xl font-bold mt-6 mb-3">Action Items</h2>
+              <ul class="list-disc pl-6 space-y-1.5 text-[15px] leading-relaxed text-gray-800 mb-6">
+                <li>Sam to finalize the mobile onboarding QA checklist by Thursday.</li>
+                <li>Priya to scope the offline-sync epic and share a revised estimate this week.</li>
+                <li>Alex to publish the analytics export changelog to the community channel.</li>
+              </ul>
+
+              <h2 class="text-xl font-bold mt-6 mb-3">Decisions</h2>
+              <ul class="list-disc pl-6 space-y-1.5 text-[15px] leading-relaxed text-gray-800 mb-2">
+                <li>Ship the mobile beta to the existing waitlist first, then open public sign-ups.</li>
+                <li>Defer the offline-sync epic to Q4 to protect the launch timeline.</li>
+                <li>Adopt the new template selector as the default summary format.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+    </div>
+  </main>
+</div>
+</body>
+</html>

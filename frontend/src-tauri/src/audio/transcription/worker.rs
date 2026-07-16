@@ -5,6 +5,8 @@
 use super::engine::TranscriptionEngine;
 use super::provider::TranscriptionError;
 use crate::audio::AudioChunk;
+use crate::audio::source_attribution::{SourceAttribution, SourceAttributionTimeline};
+use std::sync::Mutex;
 use log::{error, info, warn};
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -36,6 +38,29 @@ pub struct TranscriptUpdate {
     pub audio_start_time: f64, // Seconds from recording start (e.g., 125.3)
     pub audio_end_time: f64,   // Seconds from recording start (e.g., 128.6)
     pub duration: f64,          // Segment duration in seconds (e.g., 3.3)
+    // NEW (US1/US3): per-segment audio source attribution. Populated only when the
+    // speaker-labels setting is enabled AND the segment was classified; otherwise None
+    // (→ no badge). Additive + optional per the IPC contract; `source` above is unchanged.
+    #[serde(default)]
+    pub audio_source: Option<String>, // "microphone"|"system"|"mixed"|"unknown" or None
+    #[serde(default)]
+    pub source_confidence: Option<f64>, // [0,1] or None
+}
+
+/// T013 seam (unit-tested by T011 `attribution_tests`): map an optional per-segment
+/// classification to the wire fields attached to a `TranscriptUpdate`. `None`
+/// (attribution off, or the segment could not be classified) → `(None, None)`, so a
+/// label is never fabricated. Kept pure so it is testable without the async worker.
+pub(crate) fn segment_attribution_fields(
+    attribution: Option<SourceAttribution>,
+) -> (Option<String>, Option<f32>) {
+    match attribution {
+        Some(a) => (
+            Some(a.audio_source.as_wire().to_string()),
+            Some(a.source_confidence),
+        ),
+        None => (None, None),
+    }
 }
 
 // NOTE: get_transcript_history and get_recording_meeting_name functions
@@ -45,6 +70,9 @@ pub struct TranscriptUpdate {
 pub fn start_transcription_task<R: Runtime>(
     app: AppHandle<R>,
     transcription_receiver: tokio::sync::mpsc::UnboundedReceiver<AudioChunk>,
+    // Shared with the audio pipeline (T012): the pipeline appends per-window mic+system
+    // energy to this timeline; the worker only reads it via classify_segment (T013).
+    attribution_timeline: Arc<Mutex<SourceAttributionTimeline>>,
 ) -> tokio::task::JoinHandle<()> {
     tokio::spawn(async move {
         info!("🚀 Starting optimized parallel transcription task - guaranteeing zero chunk loss");
@@ -62,6 +90,13 @@ pub fn start_transcription_task<R: Runtime>(
                 return;
             }
         };
+
+        // T025 (US3): read the speaker-labels setting ONCE at recording start. Changing it
+        // mid-recording does not affect the in-progress session (spec SC-004).
+        let attribution_enabled = crate::get_speaker_labels_enabled_internal(&app);
+        if !attribution_enabled {
+            info!("🔇 Speaker-source attribution disabled for this recording session");
+        }
 
         // Create parallel workers for faster processing while preserving ALL chunks
         const NUM_WORKERS: usize = 1; // Serial processing ensures transcripts emit in chronological order
@@ -88,6 +123,10 @@ pub fn start_transcription_task<R: Runtime>(
             let chunks_completed_clone = chunks_completed.clone();
             let input_finished_clone = input_finished.clone();
             let chunks_queued_clone = chunks_queued.clone();
+            // T013/T025: per-worker handle to the shared attribution timeline + a copy of
+            // the enabled flag (both move into the `async move` worker closure below).
+            let attribution_timeline_clone = attribution_timeline.clone();
+            let attribution_enabled_worker = attribution_enabled;
 
             let worker_handle = tokio::spawn(async move {
                 info!("👷 Worker {} started", worker_id);
@@ -205,6 +244,29 @@ pub fn start_transcription_task<R: Runtime>(
 
                                         // Emit transcript update with NEW recording-relative timestamps
 
+                                        // T013 (US1): classify this VAD speech segment against the
+                                        // shared timeline (fed by the pipeline, T012). Best-effort: a
+                                        // poisoned lock degrades to an unlabelled segment and NEVER
+                                        // blocks the transcript (FR-002). T025 (US3): when the setting
+                                        // is off, skip classification entirely (no badge). Read-only
+                                        // (classify_segment(&self)); the pipeline owns pruning.
+                                        let segment_attribution = if attribution_enabled_worker {
+                                            let start_ms = audio_start_time * 1000.0;
+                                            let end_ms = audio_end_time * 1000.0;
+                                            match attribution_timeline_clone.lock() {
+                                                Ok(timeline) => Some(timeline.classify_segment(start_ms, end_ms)),
+                                                Err(_) => {
+                                                    warn!("Worker {}: attribution timeline lock poisoned; unlabelled segment", worker_id);
+                                                    None
+                                                }
+                                            }
+                                        } else {
+                                            None
+                                        };
+                                        let (audio_source, source_confidence) =
+                                            segment_attribution_fields(segment_attribution);
+                                        let source_confidence = source_confidence.map(|c| c as f64);
+
                                         let update = TranscriptUpdate {
                                             text: transcript,
                                             timestamp: format_current_timestamp(), // Wall-clock for reference
@@ -217,6 +279,9 @@ pub fn start_transcription_task<R: Runtime>(
                                             audio_start_time,
                                             audio_end_time,
                                             duration: chunk_duration,
+                                            // NEW (US1/US3): per-segment source attribution (T013/T025).
+                                            audio_source,
+                                            source_confidence,
                                         };
 
                                         if let Err(e) = app_clone.emit("transcript-update", &update)

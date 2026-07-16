@@ -23,3 +23,7 @@ pub use worker::{
     reset_speech_detected_flag,
     TranscriptUpdate
 };
+
+// T011 — US1 live source-attribution integration tests (test-only).
+#[cfg(test)]
+mod attribution_tests;

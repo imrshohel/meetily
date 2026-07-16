@@ -5,6 +5,7 @@ import { Input } from './ui/input';
 import { Button } from './ui/button';
 import { Label } from './ui/label';
 import { Eye, EyeOff, Lock, Unlock } from 'lucide-react';
+import { Switch } from './ui/switch';
 import { ModelManager } from './WhisperModelManager';
 import { ParakeetModelManager } from './ParakeetModelManager';
 
@@ -27,6 +28,9 @@ export function TranscriptSettings({ transcriptModelConfig, setTranscriptModelCo
     const [isApiKeyLocked, setIsApiKeyLocked] = useState<boolean>(true);
     const [isLockButtonVibrating, setIsLockButtonVibrating] = useState<boolean>(false);
     const [uiProvider, setUiProvider] = useState<TranscriptModelProps['provider']>(transcriptModelConfig.provider);
+    // Speaker-labels setting (US3, LOCKED mockup region 6) — default ON.
+    const [speakerLabelsEnabled, setSpeakerLabelsEnabled] = useState<boolean>(true);
+    const [savingSpeakerLabels, setSavingSpeakerLabels] = useState<boolean>(false);
 
     // Sync uiProvider when backend config changes (e.g., after model selection or initial load)
     useEffect(() => {
@@ -38,6 +42,32 @@ export function TranscriptSettings({ transcriptModelConfig, setTranscriptModelCo
             setApiKey(null);
         }
     }, [transcriptModelConfig.provider]);
+
+    // Load the persisted speaker-labels setting once on mount (defaults ON if unset).
+    useEffect(() => {
+        const loadSpeakerLabels = async () => {
+            try {
+                const enabled = await invoke('get_speaker_labels_enabled') as boolean;
+                setSpeakerLabelsEnabled(enabled);
+            } catch (err) {
+                console.error('Error loading speaker labels setting:', err);
+            }
+        };
+        loadSpeakerLabels();
+    }, []);
+
+    const handleSpeakerLabelsToggle = async (enabled: boolean) => {
+        setSpeakerLabelsEnabled(enabled); // optimistic
+        setSavingSpeakerLabels(true);
+        try {
+            await invoke('set_speaker_labels_enabled', { enabled });
+        } catch (err) {
+            console.error('Error saving speaker labels setting:', err);
+            setSpeakerLabelsEnabled(!enabled); // revert on failure
+        } finally {
+            setSavingSpeakerLabels(false);
+        }
+    };
 
     const fetchApiKey = async (provider: string) => {
         try {
@@ -219,6 +249,20 @@ export function TranscriptSettings({ transcriptModelConfig, setTranscriptModelCo
                             </div>
                         </div>
                     )}
+
+                    {/* Speaker labels toggle — US3, reproduces LOCKED mockup region 6 (Settings › Transcription) */}
+                    <div className="flex items-center justify-between p-4 border rounded-lg">
+                        <div className="flex-1">
+                            <div className="font-medium">Speaker labels (Me / Guest)</div>
+                            <div className="text-sm text-gray-600">Tag transcript lines by mic vs system audio.</div>
+                            <div className="text-xs text-gray-500 mt-1">Default: <b>ON</b> · works best with headphones.</div>
+                        </div>
+                        <Switch
+                            checked={speakerLabelsEnabled}
+                            onCheckedChange={handleSpeakerLabelsToggle}
+                            disabled={savingSpeakerLabels}
+                        />
+                    </div>
                 </div>
             </div>
         </div >

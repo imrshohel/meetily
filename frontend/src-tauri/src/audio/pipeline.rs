@@ -12,6 +12,7 @@ use super::devices::AudioDevice;
 use super::recording_state::{AudioChunk, AudioError, RecordingState, DeviceType};
 use super::audio_processing::{audio_to_mono, LoudnessNormalizer, NoiseSuppressionProcessor, HighPassFilter};
 use super::vad::{ContinuousVadProcessor};
+use super::source_attribution::SourceAttributionTimeline;
 
 /// Ring buffer for synchronized audio mixing
 /// Accumulates samples from mic and system streams until we have aligned windows
@@ -198,6 +199,8 @@ pub struct AudioCapture {
     channels: u16,
     chunk_counter: Arc<std::sync::atomic::AtomicU64>,
     device_type: DeviceType,
+    // Held to keep the recording-channel handle alive with this capture; not read on this path.
+    #[allow(dead_code)]
     recording_sender: Option<mpsc::UnboundedSender<AudioChunk>>,
     needs_resampling: bool,  // Flag if resampling is required
     // CRITICAL FIX: Persistent resampler to preserve energy across chunks
@@ -680,6 +683,8 @@ impl AudioCapture {
 pub struct AudioPipeline {
     receiver: mpsc::UnboundedReceiver<AudioChunk>,
     transcription_sender: mpsc::UnboundedSender<AudioChunk>,
+    // Retained for construction/future use; the run loop no longer polls is_recording() (see run()).
+    #[allow(dead_code)]
     state: Arc<RecordingState>,
     vad_processor: ContinuousVadProcessor,
     sample_rate: u32,
@@ -694,6 +699,9 @@ pub struct AudioPipeline {
     mixer: ProfessionalAudioMixer,
     // Recording sender for pre-mixed audio
     recording_sender_for_mixed: Option<mpsc::UnboundedSender<AudioChunk>>,
+    // SOURCE ATTRIBUTION (T012): shared timeline fed with the *separated* pre-mix mic/system
+    // windows. `None` = attribution inert. Read/classified by the transcription worker (T013).
+    source_timeline: Option<Arc<std::sync::Mutex<SourceAttributionTimeline>>>,
 }
 
 impl AudioPipeline {
@@ -760,6 +768,7 @@ impl AudioPipeline {
             ring_buffer,
             mixer,
             recording_sender_for_mixed: None,  // Will be set by manager
+            source_timeline: None,             // Set by the manager from the shared handle
         }
     }
 
@@ -824,6 +833,19 @@ impl AudioPipeline {
                         if let Some((mic_window, sys_window)) = self.ring_buffer.extract_window() {
                             // Simple mixing without aggressive ducking
                             let mixed_clean = self.mixer.mix_window(&mic_window, &sys_window);
+
+                            // SOURCE ATTRIBUTION (T012, FR-002): feed the SEPARATED pre-mix
+                            // mic/system windows to the shared timeline for later per-segment
+                            // classify_segment (worker, T013). These are the SAME &[f32] just
+                            // passed to mix_window by reference, so the mixed output above is
+                            // byte-identical. Best-effort: a poisoned lock is skipped and never
+                            // interrupts audio processing (Constitution V).
+                            if let Some(ref timeline) = self.source_timeline {
+                                if let Ok(mut timeline) = timeline.lock() {
+                                    timeline.append_window(&mic_window, &sys_window, self.sample_rate);
+                                    timeline.prune_stale();
+                                }
+                            }
 
                             // NO POST-GAIN NEEDED: Microphone already normalized by EBU R128 to -23 LUFS
                             // This is broadcast-standard loudness (Netflix/YouTube/Spotify level)
@@ -962,6 +984,7 @@ impl AudioPipelineManager {
         target_chunk_duration_ms: u32,
         sample_rate: u32,
         recording_sender: Option<mpsc::UnboundedSender<AudioChunk>>,
+        source_timeline: Option<Arc<std::sync::Mutex<SourceAttributionTimeline>>>,
         mic_device_name: String,
         mic_device_kind: super::device_detection::InputDeviceKind,
         system_device_name: String,
@@ -994,6 +1017,8 @@ impl AudioPipelineManager {
         // CRITICAL FIX: Connect recording sender to receive pre-mixed audio
         // This ensures both mic AND system audio are captured in recordings
         pipeline.recording_sender_for_mixed = recording_sender;
+        // T012: hand the caller-owned shared timeline to the pipeline task.
+        pipeline.source_timeline = source_timeline;
 
         let handle = tokio::spawn(async move {
             pipeline.run().await
